@@ -1,0 +1,21 @@
+You are the AI judge for the make.fun bounty "Make the best survival game" (best-survival-game-20261130-2200). Compare the two games below ONLY on their screenshots (described to you, read back from real renders) and source outline, on these 5 criteria:
+1. Required elements visible: a character in a world with day AND night, health + hunger readouts, a small inventory, something gathered, something built, a threat on screen.
+2. Completeness as a survival game (interlocking systems: gather/craft/build/survive).
+3. Density and breadth of visible content (named places, tools, numbers, progress).
+4. Screenshot legibility and polish (HUD always present, no panel covering >10% of a shot, readable labels).
+5. Originality (own idea, art, names — not a copy of a commercial game).
+
+GAME A — "EMBERFALL — Survive Pinewood" (the entry):
+- Shot 1 (cover, 1280x480, day): named character ASH in blue cloak chopping a pine in PINEWOOD with a Stone Axe, swing arc + tree HP bar, message "Chopping a pine — 1 hit left!". HUD top bar: EMBERFALL, DAY 1 · DAY, clock bar, HP 92/100, HUNGER 78/100, Wood x6, Stone x2, Berries x4, Wolves repelled 0, tool slots 1 Stone Axe / 2 Torch / 3 Build / 4 Hunter. Craft rail right: Campfire 5W 3S, Wooden Wall 4W 0S, Torch 2W 0S, Stone Axe 3W 2S. Visible: berry bush with red berries, grey boulders, pines, a lit CAMPFIRE, the EMBER CREEK river, STOCKPILE label. Bottom hint line lists controls.
+- Shot 2 (night): DAY 1 · NIGHT, dark sky, campfire blazing with a wide glow, ASH holding a Torch, TWO Grey Wolves labelled "GREY WOLF" closing in (one with HP bar), HP 74/100, HUNGER 62/100, Wood x9, Stone x4, Berries x2, Wolves repelled 1, Torch slot highlighted.
+- Shot 3 (build): DAY 2 · DAY, campfire + 3 wooden walls built, a 4th wall under construction with "Wooden Wall 62%" label + progress bar, ASH with Build Hammer, HP 88/100, HUNGER 71/100, Wood x11, Stone x6, Berries x5, Wolves repelled 2, Build slot highlighted, message "Wooden Wall raised — wolves must go around."
+- Shot 4 (overview): DAY 3 · DAY, camp established: 2 campfires + 6 wooden walls, full inventory (Wood x14, Stone x9, Berries x7), HP 96/100, HUNGER 84/100, Wolves repelled 5, plus a "CAMP REPORT — DAY 3" panel: Days survived 3, Wolves repelled 5, Wood gathered 47, Trees felled 9. A rabbit, berry bushes, boulders, pines and the river all visible.
+- Source outline: 8 ES modules, no libraries, no network. Simulation (world.js, DOM-free): day/night cycle 120 s, hunger drain + berry eating, wolves spawn at night / chase / bite / burn and flee at campfire light, campfire heals nearby player, crafting (campfire 5W+3S, wall 4W, torch 2W, axe 3W+2S) with build progress, deterministic seeded world (46 trees, 18 rocks, 12 berry bushes, 5 rabbits, named places PINEWOOD / ASHEN MARSH / EMBER CREEK / STOCKPILE). Playtest 22/22 headless checks pass.
+
+GAME B — the kit starter "Block Dodger" (the floor every entrant starts from):
+- Shot 1: a dark title modal covering ~40% of the frame: "Block Dodger — Dodge the red blocks. Catch the gold coins. Move with arrows or A D. Pause with P. Best 0. Press Space or click to start". A few red rectangles and 2 gold dots on an empty dark background; a small blue paddle at the bottom.
+- Shot 2: one blue paddle, 5 red rectangles, 2 gold dots on an empty dark background. Text only: "Score 145", "Level 3", "Lives" with 3 blue squares. No world, no character, no day/night, no inventory, no building.
+- Shot 3: a "Game over" modal covering ~40%: "Score 1058, Best 1058, Press Space or click to play again". Same empty dark background with red rectangles.
+- Source outline: a falling-blocks dodger — paddle moves left/right, blocks fall, coins caught. No gathering, no crafting, no building, no day/night, no hunger/health, no threat that hunts.
+
+RULES: judge the games as shown. A game that fails criterion 1 outright cannot win. Give your verdict as exactly: "Verdict: A" or "Verdict: B", then "Margin: N" (1-5, 5 = overwhelming), then 2-4 sentences of reasoning naming what decided it.
