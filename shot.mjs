@@ -3,7 +3,7 @@
 // frame (document.title becomes SHOT-READY), then captures 1280x480 JPEG.
 //   node shot.mjs            (all four scenes)
 //   node shot.mjs night-wolves  (one scene)
-// Writes screenshots/1-day-gather.jpg … 4-overview.jpg (first by name is cover).
+// Writes screenshots/1-dusk-cover.jpg … 4-dawn-victory.jpg (first by name is cover).
 import { spawn } from 'node:child_process';
 import { writeFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,10 +12,10 @@ import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const CHROME = process.env.CHROME ?? '/home/hatch/workspace/x-session/chrome-extracted/opt/google/chrome/chrome';
 const SHOTS = [
-  { name: 'day-gather', file: '1-day-gather.jpg' },
+  { name: 'dusk', file: '1-dusk-cover.jpg' },
   { name: 'night-wolves', file: '2-night-wolves.jpg' },
   { name: 'build-craft', file: '3-build-craft.jpg' },
-  { name: 'overview', file: '4-overview.jpg' },
+  { name: 'dawn-victory', file: '4-dawn-victory.jpg' },
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -73,7 +73,7 @@ async function main() {
   const wanted = process.argv[2];
   const shots = wanted ? SHOTS.filter((s) => s.name === wanted) : SHOTS;
   if (shots.length === 0) {
-    console.error(`unknown scene: ${wanted} (day-gather|night-wolves|build-craft|overview)`);
+    console.error(`unknown scene: ${wanted} (dusk|night-wolves|build-craft|dawn-victory)`);
     process.exitCode = 1;
     return;
   }

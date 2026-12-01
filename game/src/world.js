@@ -11,14 +11,14 @@ export function newGame(seed = 1) {
     player: {
       name: 'Ash', x: 800, y: 500, vx: 0, vy: 0, face: 1,
       hp: 100, hunger: 100, tool: 'axe', swing: 0, swingTarget: null,
-      inv: { wood: 0, stone: 0, berries: 0 },
+      inv: { wood: 0, stone: 0, berries: 0, meat: 0 },
     },
     trees: [], rocks: [], bushes: [], rabbits: [], wolves: [],
     fires: [], walls: [], particles: [], floaters: [],
-    stats: { woodGathered: 0, stoneGathered: 0, berriesPicked: 0, wolvesRepelled: 0, daysSurvived: 0, treesFelled: 0 },
+    stats: { woodGathered: 0, stoneGathered: 0, berriesPicked: 0, wolvesRepelled: 0, daysSurvived: 0, treesFelled: 0, rabbitsCaught: 0 },
     messages: [],
     buildMode: null, buildProgress: 0, buildTarget: null,
-    wolvesSpawnedTonight: 0, gameOver: false, won: false,
+    wolvesSpawnedTonight: 0, rabbitRespawn: 0, gameOver: false, won: false,
     shake: 0, chopFlash: 0,
   };
   // PINEWOOD: dense pines left + top; ASHEN MARSH: sparse dead trees bottom-right.
@@ -64,6 +64,12 @@ function nearestInRange(s, list, maxD) {
 export function gather(s) {
   const p = s.player;
   if (p.swing > 0) return;
+  // Rabbits first — but only with the Stone Axe in hand. A torch or hammer
+  // just scares them off; the axe is the hunting tool.
+  if (p.tool === 'axe') {
+    const rabbit = nearestInRange(s, s.rabbits, CONFIG.GATHER_RANGE);
+    if (rabbit) { catchRabbit(s, rabbit); return; }
+  }
   // Trees first, then rocks, then bushes — the closest thing in reach.
   const tree = nearestInRange(s, s.trees.filter((t) => t.hp > 0), CONFIG.GATHER_RANGE);
   const rock = nearestInRange(s, s.rocks.filter((r) => r.hp > 0), CONFIG.GATHER_RANGE);
@@ -110,6 +116,46 @@ export function eatBerry(s) {
   p.hunger = clamp(p.hunger + CONFIG.BERRY_HUNGER, 0, 100);
   addMessage(s, `Ate an Ember Berry — Hunger ${Math.round(p.hunger)}/100`);
   return true;
+}
+
+// Rabbits: quick prey that pays in real food. Catch one with the Stone Axe
+// in hand (click while close); it drops Meat worth +40 hunger — more than
+// twice a berry. A new rabbit wanders in ~20 s after a catch, so the hunt
+// never runs dry.
+const rabbitRng = mulberry32(777);
+export function spawnRabbit(s) {
+  let x = 0, y = 0;
+  for (let tries = 0; tries < 8; tries++) {
+    x = range(rabbitRng, 200, 1400); y = range(rabbitRng, 150, 850);
+    if (dist(x, y, s.player.x, s.player.y) > 200) break;
+  }
+  s.rabbits.push({ id: (s.rabbits.reduce((m, r) => Math.max(m, r.id), -1)) + 1, name: 'Rabbit', x, y, vx: 0, vy: 0, flee: 0 });
+}
+
+export function catchRabbit(s, rabbit) {
+  const p = s.player;
+  s.rabbits = s.rabbits.filter((r) => r !== rabbit);
+  p.inv.meat += 1; s.stats.rabbitsCaught += 1;
+  s.rabbitRespawn = CONFIG.RABBIT_RESPAWN_S;
+  p.swing = 0.28; p.swingTarget = null;
+  p.face = rabbit.x >= p.x ? 1 : -1;
+  burst(s, rabbit.x, rabbit.y - 8, '#cfc4b0', 10);
+  addMessage(s, `Caught a Rabbit! +1 Meat — eat it (E) for +${CONFIG.MEAT_HUNGER} hunger`);
+}
+
+export function eatMeat(s) {
+  const p = s.player;
+  if (p.inv.meat <= 0) { addMessage(s, 'No meat — catch a rabbit first'); return false; }
+  p.inv.meat -= 1;
+  p.hunger = clamp(p.hunger + CONFIG.MEAT_HUNGER, 0, 100);
+  addMessage(s, `Ate Roast Rabbit — Hunger ${Math.round(p.hunger)}/100`);
+  return true;
+}
+
+// E eats whatever food is on hand: berries first, then meat.
+export function eatFood(s) {
+  if (s.player.inv.berries > 0) return eatBerry(s);
+  return eatMeat(s);
 }
 
 export function canAfford(s, cost) {
@@ -244,11 +290,16 @@ export function step(s, input, dt) {
   // Rabbits hop away from the player.
   for (const r of s.rabbits) {
     const d = dist(r.x, r.y, p.x, p.y);
-    if (d < 120) {
+    if (d < CONFIG.RABBIT_FLEE_DIST) {
       const dx = r.x - p.x, dy = r.y - p.y, l = Math.hypot(dx, dy) || 1;
       r.x = clamp(r.x + (dx / l) * 130 * dt, 50, CONFIG.WORLD_W - 50);
       r.y = clamp(r.y + (dy / l) * 130 * dt, 90, CONFIG.WORLD_H - 40);
     }
+  }
+  // A caught rabbit is replaced after a while — the hunt never runs dry.
+  if (s.rabbitRespawn > 0) {
+    s.rabbitRespawn -= dt;
+    if (s.rabbitRespawn <= 0 && s.rabbits.length < 5) spawnRabbit(s);
   }
   // Berry bushes regrow.
   for (const b of s.bushes) {
@@ -272,24 +323,30 @@ export function step(s, input, dt) {
 export function stageShot(name, seed = 1) {
   const s = newGame(seed);
   const p = s.player;
-  if (name === 'day-gather') {
-    s.day = 1; s.dayFrac = 0.30; // bright morning
-    p.x = 640; p.y = 430; p.face = 1; p.tool = 'axe';
-    p.inv = { wood: 6, stone: 2, berries: 4 };
-    p.hp = 92; p.hunger = 78;
-    s.stats.woodGathered = 14; s.stats.treesFelled = 2;
-    const tree = s.trees.find((t) => t.kind === 'pine' && Math.abs(t.x - 700) < 120 && Math.abs(t.y - 430) < 120) || s.trees[0];
-    tree.x = 702; tree.y = 420; tree.hp = 1; // one chop from falling
-    p.swing = 0.2; p.swingTarget = { kind: 'tree', id: tree.id };
-    s.chopFlash = 0.1;
-    burst(s, 702, 400, '#8a5a2b', 10);
-    addMessage(s, 'Chopping a pine — 1 hit left!');
+  if (name === 'dusk') {
+    s.day = 1; s.dayFrac = 0.60; // orange twilight — DUSK, before true night
+    p.x = 800; p.y = 520; p.face = -1; p.tool = 'torch';
+    p.inv = { wood: 9, stone: 4, berries: 2, meat: 1 };
+    p.hp = 74; p.hunger = 62;
+    s.stats.woodGathered = 22; s.stats.wolvesRepelled = 1;
+    s.fires[0].x = 800; s.fires[0].y = 470;
+    // One Grey Wolf at the treeline, stalking the camp — the first threat.
+    s.wolves = [];
+    spawnWolf(s, 600, 440);
+    s.wolvesSpawnedTonight = 99; // staging is fixed: step() must not add more
+    // A hero pine, big and close, frames the wolf at the treeline.
+    const hero = s.trees.find((t) => t.kind === 'pine' && t.x > 480 && t.x < 660 && t.y > 330 && t.y < 470) || s.trees[0];
+    hero.x = 560; hero.y = 400; hero.size = 1.7;
+    // A rabbit grazes within sight of the camp — the hunt is on screen.
+    s.rabbits[0].x = 880; s.rabbits[0].y = 560;
+    addMessage(s, 'A Rabbit grazes nearby — catch it with the Stone Axe (1)!');
+    addMessage(s, 'Dusk falls — a Grey Wolf stalks the treeline…');
     return s;
   }
   if (name === 'night-wolves') {
     s.day = 1; s.dayFrac = 0.78; // deep night
     p.x = 800; p.y = 520; p.face = -1; p.tool = 'torch';
-    p.inv = { wood: 9, stone: 4, berries: 2 };
+    p.inv = { wood: 9, stone: 4, berries: 2, meat: 0 };
     p.hp = 74; p.hunger = 62;
     s.stats.woodGathered = 22; s.stats.wolvesRepelled = 1;
     s.fires[0].x = 800; s.fires[0].y = 470;
@@ -303,7 +360,7 @@ export function stageShot(name, seed = 1) {
   if (name === 'build-craft') {
     s.day = 2; s.dayFrac = 0.34;
     p.x = 780; p.y = 540; p.face = 1; p.tool = 'hammer';
-    p.inv = { wood: 11, stone: 6, berries: 5 };
+    p.inv = { wood: 11, stone: 6, berries: 5, meat: 0 };
     p.hp = 88; p.hunger = 71;
     s.stats.woodGathered = 31; s.stats.wolvesRepelled = 2; s.stats.daysSurvived = 1;
     s.fires[0].x = 760; s.fires[0].y = 470;
@@ -315,15 +372,15 @@ export function stageShot(name, seed = 1) {
     s.buildMode = 'wall';
     s.buildTarget = { x: 880, y: 440 };
     s.buildProgress = 0.62; // wall 62% built — progress bar reads on screen
-    addMessage(s, 'Wooden Wall raised — wolves must go around.');
+    addMessage(s, 'Raising a Wooden Wall — 62%… hold F to finish it.');
     return s;
   }
-  // overview — Day 3 camp, everything established
-  s.day = 3; s.dayFrac = 0.28;
+  // dawn-victory — Day 4, the camp stands at dawn: Ash survived Pinewood.
+  s.day = 4; s.dayFrac = 0.02; s.won = true;
   p.x = 820; p.y = 560; p.face = 1; p.tool = 'axe';
-  p.inv = { wood: 14, stone: 9, berries: 7 };
-  p.hp = 96; p.hunger = 84;
-  s.stats = { woodGathered: 47, stoneGathered: 18, berriesPicked: 12, wolvesRepelled: 5, daysSurvived: 2, treesFelled: 9 };
+  p.inv = { wood: 16, stone: 10, berries: 6, meat: 2 };
+  p.hp = 97; p.hunger = 88;
+  s.stats = { woodGathered: 58, stoneGathered: 22, berriesPicked: 15, wolvesRepelled: 7, daysSurvived: 3, treesFelled: 12, rabbitsCaught: 2 };
   s.fires[0].x = 780; s.fires[0].y = 470;
   s.fires.push({ id: 1, x: 900, y: 480, lit: true, fuel: 100 });
   s.walls = [
@@ -331,11 +388,11 @@ export function stageShot(name, seed = 1) {
     { id: 2, x: 820, y: 420, hp: 40 }, { id: 3, x: 880, y: 430, hp: 40 },
     { id: 4, x: 700, y: 540, hp: 40 }, { id: 5, x: 900, y: 540, hp: 40 },
   ];
-  s.rabbits[0].x = 980; s.rabbits[0].y = 620;
-  addMessage(s, 'Day 3 — the camp holds. 5 wolves repelled.');
+  s.rabbits[0].x = 980; s.rabbits[0].y = 620; // a rabbit grazes by the standing camp
+  addMessage(s, 'Day 4 dawn — Ash survived Pinewood!');
   return s;
 }
 
 export function snapshot(s) {
-  return JSON.stringify({ day: s.day, dayFrac: +s.dayFrac.toFixed(4), px: Math.round(s.player.x), py: Math.round(s.player.y), hp: Math.round(s.player.hp), hunger: Math.round(s.player.hunger), inv: s.player.inv, trees: s.trees.length, wolves: s.wolves.length, stats: s.stats });
+  return JSON.stringify({ day: s.day, dayFrac: +s.dayFrac.toFixed(4), px: Math.round(s.player.x), py: Math.round(s.player.y), hp: Math.round(s.player.hp), hunger: Math.round(s.player.hunger), inv: s.player.inv, trees: s.trees.length, rabbits: s.rabbits.length, wolves: s.wolves.length, stats: s.stats });
 }

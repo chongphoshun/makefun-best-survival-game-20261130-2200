@@ -1,8 +1,8 @@
 // EMBERFALL — game loop + glue. Live play: WASD + mouse. Staged shots:
-// ?shot=day-gather|night-wolves|build-craft|overview&seed=1 renders one
+// ?shot=dusk|night-wolves|build-craft|dawn-victory&seed=1 renders one
 // deterministic frame and sets document.title = 'SHOT-READY'.
 import { CONFIG } from './config.js';
-import { newGame, step, gather, eatBerry, startBuild } from './world.js';
+import { newGame, step, gather, eatFood, startBuild } from './world.js';
 import { drawWorld, drawHUD } from './render.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
@@ -77,7 +77,7 @@ function frame(now) {
     if (tool) state.player.tool = tool.id;
     input.digit = null;
   }
-  if (input.eat) { if (eatBerry(state)) audio.eat(); input.eat = false; }
+  if (input.eat) { if (eatFood(state)) audio.eat(); input.eat = false; }
   if (input.click) {
     audio.unlock();
     gather(state);

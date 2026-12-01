@@ -8,14 +8,16 @@ const GRASS_A = '#5d8a44', GRASS_B = '#547e3d', MARSH = '#6d6b3a', RIVER = '#3f7
 
 export function drawWorld(ctx, s, cam, W, H) {
   const night = isNight(s.dayFrac);
-  // Sky-tinted ground: day green, night deep blue-green.
+  const dusk = !night && s.dayFrac > 0.55; // orange twilight before true night
+  // Sky-tinted ground: day green, dusk warm orange, night deep blue-green.
   const g = ctx.createLinearGradient(0, 0, 0, H);
   if (night) { g.addColorStop(0, '#1c2b3a'); g.addColorStop(1, '#24382c'); }
-  else if (s.dayFrac > 0.55) { g.addColorStop(0, '#c98a4b'); g.addColorStop(1, '#7a9a4e'); }
+  else if (dusk) { g.addColorStop(0, '#dd8a3e'); g.addColorStop(1, '#977a44'); }
   else { g.addColorStop(0, '#7fae56'); g.addColorStop(1, '#5d8a44'); }
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 
-  // Ground texture: deterministic speckles + place tinting.
+  // Ground texture: deterministic speckles + place tinting. At dusk the
+  // tiles go faint so the orange light reads instead of the green grass.
   const tx0 = Math.floor(cam.x / 48), ty0 = Math.floor(cam.y / 48);
   for (let ty = ty0; ty < ty0 + H / 48 + 2; ty++) {
     for (let tx = tx0; tx < tx0 + W / 48 + 2; tx++) {
@@ -27,7 +29,7 @@ export function drawWorld(ctx, s, cam, W, H) {
       else if (inRiver) { ctx.fillStyle = RIVER; ctx.fillRect(wx - cam.x, wy - cam.y, 48, 48); }
       else {
         ctx.fillStyle = h > 0.5 ? GRASS_A : GRASS_B;
-        ctx.globalAlpha = 0.5; ctx.fillRect(wx - cam.x, wy - cam.y, 48, 48); ctx.globalAlpha = 1;
+        ctx.globalAlpha = dusk ? 0.3 : 0.5; ctx.fillRect(wx - cam.x, wy - cam.y, 48, 48); ctx.globalAlpha = 1;
       }
       if (h > 0.82 && !inRiver) { // grass tuft / flower
         ctx.fillStyle = inMarsh ? '#8a7a3a' : '#6fa34f';
@@ -35,6 +37,13 @@ export function drawWorld(ctx, s, cam, W, H) {
         ctx.fillRect(wx - cam.x + 18 + h * 14, wy - cam.y + 20, 3, 6);
       }
     }
+  }
+  // Low dusk sun: a fixed warm glow at the top-left of the frame, so the
+  // twilight reads instantly even before the eye finds the clock.
+  if (dusk) {
+    const sg = ctx.createRadialGradient(170, 60, 10, 170, 60, 230);
+    sg.addColorStop(0, 'rgba(255,170,80,0.42)'); sg.addColorStop(1, 'rgba(255,170,80,0)');
+    ctx.fillStyle = sg; ctx.fillRect(0, 0, W, H);
   }
   // River banks.
   ctx.fillStyle = '#c9b078';
@@ -209,6 +218,7 @@ function drawRabbit(ctx, r, cam) {
   ctx.fillStyle = '#cfc4b0';
   ctx.beginPath(); ctx.ellipse(x, y - 4, 10, 7, 0, 0, 6.29); ctx.fill();
   ctx.fillRect(x - 4, y - 14, 3, 9); ctx.fillRect(x + 1, y - 14, 3, 9);
+  label(ctx, 'RABBIT', x, y - 20, '#e8dcc8');
 }
 
 function drawWolf(ctx, w, cam, s) {
@@ -306,7 +316,7 @@ export function drawHUD(ctx, s, W, H) {
   ctx.fillStyle = '#fff';
   ctx.fillText(`Wood x${p.inv.wood}`, 770, 17);
   ctx.fillText(`Stone x${p.inv.stone}`, 770, 35);
-  ctx.fillText(`Berries x${p.inv.berries}`, 920, 17);
+  ctx.fillText(`Berries x${p.inv.berries} · Meat x${p.inv.meat}`, 920, 17);
   ctx.fillText(`Wolves repelled ${s.stats.wolvesRepelled}`, 920, 35);
   // Tool slots 1–4.
   const tools = CONFIG.TOOLS;
@@ -327,7 +337,7 @@ export function drawHUD(ctx, s, W, H) {
   // Bottom hint line.
   ctx.fillStyle = 'rgba(12,18,14,0.8)'; ctx.fillRect(0, H - 22, W, 22);
   ctx.fillStyle = '#dfe8d8'; ctx.font = '12px system-ui, sans-serif';
-  ctx.fillText('WASD move · Click gather / attack · E eat berry · F build Campfire (5 Wood + 3 Stone) · 1–4 tools', 12, H - 11);
+  ctx.fillText('WASD move · Click gather / hunt · E eat food · F build Campfire (5 Wood + 3 Stone) · 1–4 tools', 12, H - 11);
   // Messages, top-left under the bar.
   ctx.font = 'bold 12px system-ui, sans-serif';
   s.messages.slice(0, 3).forEach((m, i) => {
@@ -351,16 +361,25 @@ export function drawHUD(ctx, s, W, H) {
     ctx.fillStyle = afford ? '#f5b942' : '#777';
     ctx.fillText(`${r.wood}W ${r.stone}S`, rx + 8, y + 10);
   });
-  // Stats strip for the overview shot (drawn only when stats panel is on).
+  // Stats strip for the dawn-victory shot (drawn only when stats panel is on).
   if (s.showStats) {
-    ctx.fillStyle = 'rgba(12,18,14,0.88)'; ctx.fillRect(12, H - 118, 250, 88);
+    ctx.fillStyle = 'rgba(12,18,14,0.88)'; ctx.fillRect(12, H - 140, 250, 110);
     ctx.fillStyle = '#ffd98a'; ctx.font = 'bold 13px system-ui, sans-serif';
-    ctx.fillText('CAMP REPORT — DAY 3', 22, H - 100);
+    ctx.fillText(s.won ? 'CAMP REPORT — DAY 4 · VICTORY' : `CAMP REPORT — DAY ${s.day}`, 22, H - 122);
     ctx.fillStyle = '#fff'; ctx.font = '12px system-ui, sans-serif';
-    ctx.fillText(`Days survived: ${s.stats.daysSurvived + 1}`, 22, H - 80);
-    ctx.fillText(`Wolves repelled: ${s.stats.wolvesRepelled}`, 22, H - 62);
-    ctx.fillText(`Wood gathered: ${s.stats.woodGathered}`, 22, H - 44);
-    ctx.fillText(`Trees felled: ${s.stats.treesFelled}`, 22, H - 26);
+    ctx.fillText(`Days survived: ${s.stats.daysSurvived + 1}`, 22, H - 104);
+    ctx.fillText(`Wolves repelled: ${s.stats.wolvesRepelled}`, 22, H - 88);
+    ctx.fillText(`Wood gathered: ${s.stats.woodGathered}`, 22, H - 72);
+    ctx.fillText(`Trees felled: ${s.stats.treesFelled}`, 22, H - 56);
+    ctx.fillText(`Rabbits caught: ${s.stats.rabbitsCaught}`, 22, H - 40);
+  }
+  // Victory banner: dawn of Day 4, the camp stands.
+  if (s.won) {
+    ctx.fillStyle = 'rgba(245,185,66,0.95)'; ctx.fillRect((W - 480) / 2, 56, 480, 26);
+    ctx.fillStyle = '#1a1408'; ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('DAWN OF DAY 4 — ASH SURVIVED PINEWOOD', W / 2, 70);
+    ctx.textAlign = 'left';
   }
   // Game over banner (never in screenshots, but real in play).
   if (s.gameOver) {

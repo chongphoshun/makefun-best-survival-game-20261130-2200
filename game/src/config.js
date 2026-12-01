@@ -6,7 +6,7 @@ export const CONFIG = {
   VIEW_W: 1280,
   VIEW_H: 480,
   DAY_LENGTH_S: 120, // one full day/night cycle
-  NIGHT_START: 0.55, // fraction of the day when dusk falls
+  NIGHT_START: 0.68, // fraction of the day when true night falls; 0.55–0.68 is DUSK (orange twilight, wolves not yet spawning)
   NIGHT_END: 0.95,
   PLAYER_SPEED: 170,
   PLAYER_RADIUS: 14,
@@ -19,6 +19,9 @@ export const CONFIG = {
   HUNGER_DRAIN_PER_S: 0.55, // 100 hunger lasts ~3 minutes
   HUNGER_ZERO_HP_DRAIN: 2.0,
   BERRY_HUNGER: 16,
+  MEAT_HUNGER: 40, // a caught rabbit feeds far better than a berry
+  RABBIT_RESPAWN_S: 20, // a new rabbit wanders in this long after one is caught
+  RABBIT_FLEE_DIST: 120,
   WOLF_DAMAGE: 8,
   WOLF_SPEED: 118,
   WOLF_HP: 30,
@@ -50,7 +53,7 @@ export const CONFIG = {
   ],
 };
 
-export const DAY_NAMES = ['DAY 1 — DAWN', 'DAY 2 — PINEWOOD', 'DAY 3 — EMBERFALL', 'DAY 4 — LONG NIGHT'];
+export const DAY_NAMES = ['DAY 1 — DAWN', 'DAY 2 — PINEWOOD', 'DAY 3 — EMBERFALL', 'DAY 4 — DAWN VICTORY'];
 
 export function timeLabel(dayFrac) {
   if (dayFrac < 0.08) return 'DAWN';
